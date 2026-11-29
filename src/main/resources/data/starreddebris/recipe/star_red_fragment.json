@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "cookingtime": 200,
+  "experience": 1.0,
+  "ingredient": "starreddebris:star_red_debris",
+  "result": {
+    "id": "starreddebris:star_red_fragment"
+  }
+}

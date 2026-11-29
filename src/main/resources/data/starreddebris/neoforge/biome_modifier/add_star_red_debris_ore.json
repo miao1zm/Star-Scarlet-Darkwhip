@@ -1,0 +1,8 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": [
+    "starreddebris:star_red_debris_ore"
+  ],
+  "step": "underground_ores"
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "S": "starreddebris:star_red_fragment",
+    "D": "minecraft:diamond"
+  },
+  "pattern": [
+    "SSS",
+    "SDS",
+    "SSS"
+  ],
+  "result": {
+    "id": "starreddebris:star_red_ingot",
+    "count": 1
+  }
+}

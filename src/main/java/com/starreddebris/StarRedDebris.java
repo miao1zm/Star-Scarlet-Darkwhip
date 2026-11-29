@@ -1,0 +1,474 @@
+package com.starreddebris;
+
+import com.mojang.logging.LogUtils;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.ToolMaterial;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AnvilUpdateEvent;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.entity.player.CriticalHitEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import org.slf4j.Logger;
+
+/**
+ * 星红残骸（Star Red Debris）—— 26.3 线。
+ *
+ * 26.3 移植/踩坑要点：
+ *  - ResourceLocation 已改名 net.minecraft.resources.Identifier；
+ *  - CreativeModeTab.builder() 需要 (Row, int)，withTabsBefore(...) 已移除；
+ *  - CreativeModeTabs.NATURAL_BLOCKS / INGREDIENTS 变成 private，只能按注册名重建 key；
+ *  - Block 必须用 registerSimpleBlock/registerBlock（内部会 Properties.setId），
+ *    否则构造 Block 时 effectiveDrops() 抛 "Block id not set"；
+ *  - 26.3 没有 SwordItem，剑 = Item + Properties.sword(ToolMaterial, 伤害加成, 攻速)，
+ *    再用 .attributes(...) 覆盖成自定义属性。
+ */
+@Mod(StarRedDebris.MODID)
+public class StarRedDebris {
+    public static final String MODID = "starreddebris";
+    private static final Logger LOGGER = LogUtils.getLogger();
+
+    /** 终誓追随：死亡时把武器写进玩家持久数据的键。 */
+    private static final String SOULBOUND_TAG = "starreddebris:soulbound";
+
+    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
+    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
+    public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
+    public static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS =
+            DeferredRegister.create(Registries.MENU, MODID);
+
+    public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
+
+    // ---- 星红血脉的数值（都基于玩家基础属性：攻击 1.0 / 攻速 4.0 / 攻击距离 3.0）----
+    /** 639 点耐久。 */
+    public static final int BLOODLINE_BASE_DURABILITY = 639;
+    /** 普通攻击 8 = 玩家基础 1.0 + 7.0。 */
+    public static final double BLOODLINE_BASE_DAMAGE_MODIFIER = 7.0;
+    /** 攻击速度 1.7 次/秒：材料自带 4.0 的基础攻速，加 -2.3。 */
+    public static final double BLOODLINE_BASE_SPEED_MODIFIER = 1.7 - 4.0;
+    /** 攻击距离 5 = 默认 3.0 + 2.0。 */
+    public static final double BLOODLINE_REACH_MODIFIER = 2.0;
+    /** 基础攻击 8 / 基础暴击 16（原版倍率 2.0）。锻造后按已用槽位重算。 */
+    public static final double BLOODLINE_BASE_DAMAGE = 8.0;
+    public static final double BLOODLINE_BASE_CRIT = 16.0;
+
+    public static final Identifier BLOODLINE_REACH_ID =
+            Identifier.fromNamespaceAndPath(MODID, "bloodline_entity_interaction_range");
+    private static final TagKey<Item> STAR_RED_REPAIR_MATERIALS =
+            TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MODID, "star_red_repair_materials"));
+
+    /** 星红残骸矿石：硬度 3.0，抗爆 6.0，亮度 9（与红石矿石一致），需正确工具才掉落。 */
+    public static final DeferredBlock<Block> STAR_RED_DEBRIS = BLOCKS.registerSimpleBlock("star_red_debris",
+            properties -> properties
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(3.0F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.STONE)
+                    .lightLevel(state -> 9)
+                    .explosionResistance(6.0F));
+
+    public static final DeferredItem<Item> STAR_RED_FRAGMENT =
+            ITEMS.registerSimpleItem("star_red_fragment", properties -> properties.fireResistant());
+
+    public static final DeferredItem<Item> STAR_RED_INGOT =
+            ITEMS.registerSimpleItem("star_red_ingot", properties -> properties.fireResistant());
+
+    public static final DeferredItem<BlockItem> STAR_RED_DEBRIS_ITEM =
+            ITEMS.registerSimpleBlockItem("star_red_debris", STAR_RED_DEBRIS);
+
+    /** 星红血脉：耐久 639 / 普通攻击 8 / 攻击速度 1.7 / 攻击距离 5 / 暴击 16。 */
+    public static final DeferredItem<Item> STAR_RED_BLOODLINE = ITEMS.registerItem("star_red_bloodline",
+            BloodlineItem::new,
+            properties -> properties
+                    // 剑的公共部分（耐久、可修复、TOOL/WEAPON 组件）由材料给出，随后再逐项覆盖
+                    .sword(ToolMaterial.DIAMOND, 4.0F, (float) BLOODLINE_BASE_SPEED_MODIFIER)
+                    .attributes(bloodlineAttributes())
+                    .durability(BLOODLINE_BASE_DURABILITY)
+                    // 原版附魔一个都上不去的关键：本物品不在 #minecraft:swords 等任何可附魔标签里
+                    // （enchantable 组件必须是正数，所以不能靠 .enchantable(0) 来关）。
+                    // 后续的强化只走铸造台与专用附魔书。
+                    .repairable(STAR_RED_REPAIR_MATERIALS)
+                    .rarity(Rarity.RARE)
+                    .fireResistant());
+
+    /** 铸造台：锻造装备用。 */
+    public static final DeferredBlock<Block> CASTING_TABLE = BLOCKS.registerBlock("casting_table", CastingTableBlock::new,
+            properties -> properties
+                    .mapColor(MapColor.STONE)
+                    .strength(3.0F, 6.0F)
+                    .sound(SoundType.STONE));
+
+    public static final DeferredItem<BlockItem> CASTING_TABLE_ITEM =
+            ITEMS.registerSimpleBlockItem("casting_table", CASTING_TABLE);
+
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>, net.minecraft.world.level.block.entity.BlockEntityType<CastingTableBlockEntity>> CASTING_TABLE_BE =
+            BLOCK_ENTITIES.register("casting_table",
+                    () -> new net.minecraft.world.level.block.entity.BlockEntityType<>(CastingTableBlockEntity::new, CASTING_TABLE.get()));
+
+    public static final DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<CastingTableMenu>> CASTING_TABLE_MENU =
+            MENUS.register("casting_table",
+                    () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(CastingTableMenu::new));
+
+    private static ItemAttributeModifiers bloodlineAttributes() {
+        return ItemAttributeModifiers.builder()
+                .add(Attributes.ATTACK_DAMAGE,
+                        new AttributeModifier(Item.BASE_ATTACK_DAMAGE_ID, BLOODLINE_BASE_DAMAGE_MODIFIER,
+                                AttributeModifier.Operation.ADD_VALUE),
+                        EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.ATTACK_SPEED,
+                        new AttributeModifier(Item.BASE_ATTACK_SPEED_ID, BLOODLINE_BASE_SPEED_MODIFIER,
+                                AttributeModifier.Operation.ADD_VALUE),
+                        EquipmentSlotGroup.MAINHAND)
+                .add(Attributes.ENTITY_INTERACTION_RANGE,
+                        new AttributeModifier(BLOODLINE_REACH_ID, BLOODLINE_REACH_MODIFIER,
+                                AttributeModifier.Operation.ADD_VALUE),
+                        EquipmentSlotGroup.MAINHAND)
+                .build();
+    }
+
+    /** 26.3 里 CreativeModeTabs 的常量是 private，这里按原版的注册名重建等价 key。 */
+    private static final ResourceKey<CreativeModeTab> NATURAL_BLOCKS_TAB =
+            ResourceKey.create(Registries.CREATIVE_MODE_TAB, Identifier.withDefaultNamespace("natural_blocks"));
+    private static final ResourceKey<CreativeModeTab> INGREDIENTS_TAB =
+            ResourceKey.create(Registries.CREATIVE_MODE_TAB, Identifier.withDefaultNamespace("ingredients"));
+    private static final ResourceKey<CreativeModeTab> COMBAT_TAB =
+            ResourceKey.create(Registries.CREATIVE_MODE_TAB, Identifier.withDefaultNamespace("combat"));
+    private static final ResourceKey<CreativeModeTab> FUNCTIONAL_BLOCKS_TAB =
+            ResourceKey.create(Registries.CREATIVE_MODE_TAB, Identifier.withDefaultNamespace("functional_blocks"));
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> STAR_RED_TAB =
+            CREATIVE_MODE_TABS.register("star_red_tab", () -> CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
+                    .title(Component.translatable("itemGroup.starreddebris"))
+                    .icon(() -> STAR_RED_FRAGMENT.get().getDefaultInstance())
+                    .displayItems((parameters, output) -> {
+                        output.accept(STAR_RED_DEBRIS_ITEM.get());
+                        output.accept(STAR_RED_INGOT.get());
+                        output.accept(STAR_RED_FRAGMENT.get());
+                        output.accept(STAR_RED_BLOODLINE.get());
+                        output.accept(CASTING_TABLE_ITEM.get());
+                    })
+                    .build());
+
+    public StarRedDebris(IEventBus modEventBus) {
+        modEventBus.addListener(this::commonSetup);
+
+        BLOCKS.register(modEventBus);
+        ITEMS.register(modEventBus);
+        CREATIVE_MODE_TABS.register(modEventBus);
+        BLOCK_ENTITIES.register(modEventBus);
+        MENUS.register(modEventBus);
+
+        // 界面只在客户端注册（26.3: MenuScreens.register 是 private，必须走事件）
+        if (net.neoforged.fml.loading.FMLEnvironment.getDist().isClient()) {
+            modEventBus.addListener(ClientScreens::onRegisterScreens);
+        }
+
+        NeoForge.EVENT_BUS.register(this);
+        NeoForge.EVENT_BUS.addListener(SelfTestCommand::onRegisterCommands);
+        modEventBus.addListener(this::addCreative);
+    }
+
+    /** 供自测命令写日志。 */
+    public static void log(String message) {
+        LOGGER.info(message);
+    }
+
+    private void commonSetup(FMLCommonSetupEvent event) {
+        LOGGER.info("星红残骸模组已加载（Star Red Debris mod loaded）!");
+    }
+
+    private void addCreative(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == NATURAL_BLOCKS_TAB) {
+            event.accept(STAR_RED_DEBRIS_ITEM.get());
+        }
+        if (event.getTabKey() == INGREDIENTS_TAB) {
+            event.accept(STAR_RED_FRAGMENT.get());
+            event.accept(STAR_RED_INGOT.get());
+        }
+        if (event.getTabKey() == COMBAT_TAB) {
+            event.accept(STAR_RED_BLOODLINE.get());
+        }
+        if (event.getTabKey() == FUNCTIONAL_BLOCKS_TAB) {
+            event.accept(CASTING_TABLE_ITEM.get());
+        }
+    }
+
+    /**
+     * 星红血脉的暴击伤害。
+     *
+     * 原版暴击是「基础伤害 × 1.5」，8 点只会打 12；这里把倍率提到 2.0，
+     * 于是普通攻击 8 → 暴击 16。倍率作用在未暴击伤害上，所以锋利等加成也会一起翻倍。
+     */
+    @SubscribeEvent
+    public void onCriticalHit(CriticalHitEvent event) {
+        if (!event.isCriticalHit()) {
+            return;
+        }
+        Player player = event.getEntity();
+        if (!player.getMainHandItem().is(STAR_RED_BLOODLINE.get())) {
+            return;
+        }
+        event.setDamageMultiplier(Forging.critMultiplier(player.getMainHandItem()));
+    }
+
+    /**
+     * 铁砧拦截：
+     *  1) 带「风爆（wind_burst）」的附魔书/物品一律不能在铁砧上合并 —— 风爆只能从铸造台锻进去；
+     *  2) 星红血脉不接受任何原版附魔（强化只走铸造台）。
+     */
+    @SubscribeEvent
+    public void onAnvilUpdate(AnvilUpdateEvent event) {
+        if (hasWindBurst(event.getRight())) {
+            event.setCanceled(true);
+            return;
+        }
+        if (!event.getLeft().is(STAR_RED_BLOODLINE.get())) {
+            return;
+        }
+        var right = event.getRight();
+        if (right.has(DataComponents.STORED_ENCHANTMENTS) || right.has(DataComponents.ENCHANTMENTS)) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** 物品（含附魔书）上是否带原版风爆。 */
+    private static boolean hasWindBurst(ItemStack stack) {
+        return containsEnchantment(stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY))
+                || containsEnchantment(stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY));
+    }
+
+    private static boolean containsEnchantment(ItemEnchantments enchantments) {
+        for (var entry : enchantments.entrySet()) {
+            if (entry.getKey().is(Enchantments.WIND_BURST)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 锻进武器的战斗类效果（AttackEntityEvent 在伤害结算前触发）。
+     *
+     *  - 火焰弹 / 恶魂之泪：命中点产生爆炸（火焰弹带火、恶魂之泪威力大但火少）；
+     *  - 哭泣的黑曜石：命中造成反胃 + 虚弱 5 秒（100 tick）。
+     */
+    @SubscribeEvent
+    public void onAttackEntity(AttackEntityEvent event) {
+        Player player = event.getEntity();
+        ItemStack weapon = player.getMainHandItem();
+        if (!weapon.is(STAR_RED_BLOODLINE.get()) || !(event.getTarget() instanceof LivingEntity target)) {
+            return;
+        }
+        if (player.level().isClientSide()) {
+            return;
+        }
+        java.util.Set<Forging.Flag> flags = Forging.flags(weapon);
+        boolean fiery = flags.contains(Forging.Flag.EXPLOSION_FIRE);
+        if (fiery || flags.contains(Forging.Flag.EXPLOSION_GHOST)) {
+            float power = fiery ? 2.2F : 2.6F;
+            player.level().explode(player, target.getX(), target.getY(), target.getZ(),
+                    power, fiery, Level.ExplosionInteraction.MOB);
+        }
+        if (flags.contains(Forging.Flag.NAUSEA_WEAKNESS)) {
+            target.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.NAUSEA, 100, 0));
+            target.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.WEAKNESS, 100, 0));
+        }
+        // 风暴：沉重核心 + 风棒。改到 onLivingDamage 里触发（那里已经确认是「砸中」）
+    }
+
+    /**
+     * 沉重核心：落差伤害，公式直接照抄原版 {@code MaceItem#getAttackDamageBonus}：
+     * fall ≤ 3 → 4×fall；3 < fall ≤ 8 → 12 + 2×(fall-3)；fall > 8 → 22 + (fall-8)。
+     * 本武器整体再 ×0.9（比同高度重锤低一两点）。触发条件是原版 {@link MaceItem#canSmashAttack}。
+     */
+    @SubscribeEvent
+    public void onLivingDamage(LivingDamageEvent.Pre event) {
+        if (!(event.getSource().getDirectEntity() instanceof Player player)) {
+            return;
+        }
+        ItemStack weapon = player.getMainHandItem();
+        if (!weapon.is(STAR_RED_BLOODLINE.get()) || !Forging.hasFlag(weapon, Forging.Flag.FALL_DAMAGE)) {
+            return;
+        }
+        if (!MaceItem.canSmashAttack(player)) {
+            return;
+        }
+        float bonus = (float) (maceFallBonus(player.fallDistance) * 0.9);
+        event.setNewDamage(event.getNewDamage() + bonus);
+        LOGGER.info("[starreddebris] smash: fall={} bonus={} flags={}",
+                player.fallDistance, bonus, Forging.flags(weapon));
+    }
+
+    /** 原版重锤落差加成（1.21+）。 */
+    private static double maceFallBonus(double fall) {
+        if (fall <= 3.0) {
+            return 4.0 * fall;
+        }
+        if (fall <= 8.0) {
+            return 12.0 + 2.0 * (fall - 3.0);
+        }
+        return 22.0 + (fall - 8.0);
+    }
+
+    /** 首级回收（头颅掉落 +10%）与终誓追随（死亡不掉落）。 */
+    @SubscribeEvent
+    public void onLivingDrops(LivingDropsEvent event) {
+        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
+            // 终誓追随：从掉落里摘掉并写进玩家持久数据（崩服/重启也不丢）
+            List<ItemStack> kept = new ArrayList<>();
+            Iterator<ItemEntity> it = event.getDrops().iterator();
+            while (it.hasNext()) {
+                ItemStack stack = it.next().getItem();
+                if (stack.is(STAR_RED_BLOODLINE.get()) && Forging.hasFlag(stack, Forging.Flag.KEEP_ON_DEATH)) {
+                    kept.add(stack.copy());
+                    it.remove();
+                }
+            }
+            if (!kept.isEmpty()) {
+                saveSoulbound(player, kept);
+            }
+            return;
+        }
+        if (!(event.getSource().getEntity() instanceof Player killer)) {
+            return;
+        }
+        ItemStack weapon = killer.getMainHandItem();
+        if (!weapon.is(STAR_RED_BLOODLINE.get()) || !Forging.hasFlag(weapon, Forging.Flag.HEAD_BONUS)) {
+            return;
+        }
+        LivingEntity dead = event.getEntity();
+        ItemStack skull = skullFor(dead);
+        if (skull.isEmpty() || dead.getRandom().nextFloat() >= 0.1F) {
+            return;
+        }
+        event.getDrops().add(new ItemEntity(killer.level(), dead.getX(), dead.getY(), dead.getZ(), skull));
+    }
+
+    /** 终誓追随：死亡重生 / 重新进服时归还。 */
+    @SubscribeEvent
+    public void onPlayerClone(PlayerEvent.Clone event) {
+        if (!event.isWasDeath()) {
+            return;
+        }
+        Player fresh = (Player) event.getEntity();
+        ListTag stored = readSoulbound(fresh);
+        if (stored == null) {
+            stored = readSoulbound(event.getOriginal());
+        }
+        if (stored != null) {
+            giveBack(fresh, stored);
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerLoggedIn(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof Player player) {
+            ListTag stored = readSoulbound(player);
+            if (stored != null) {
+                giveBack(player, stored);
+            }
+        }
+    }
+
+    /** 把武器序列化进玩家持久数据（NBT 会随存档保存）。 */
+    private static void saveSoulbound(Player player, List<ItemStack> stacks) {
+        var ops = player.level().registryAccess().createSerializationContext(
+                net.minecraft.nbt.NbtOps.INSTANCE);
+        ListTag list = new ListTag();
+        for (ItemStack stack : stacks) {
+            ItemStack.CODEC.encodeStart(ops, stack).result().ifPresent(list::add);
+        }
+        player.getPersistentData().put(SOULBOUND_TAG, list);
+    }
+
+    /** 取出并清空标记；没有就返回 null。 */
+    private static ListTag readSoulbound(Player player) {
+        var data = player.getPersistentData();
+        if (!data.contains(SOULBOUND_TAG)) {
+            return null;
+        }
+        ListTag list = data.getListOrEmpty(SOULBOUND_TAG);
+        data.remove(SOULBOUND_TAG);
+        return list;
+    }
+
+    private static void giveBack(Player player, ListTag list) {
+        var ops = player.level().registryAccess().createSerializationContext(
+                net.minecraft.nbt.NbtOps.INSTANCE);
+        for (int i = 0; i < list.size(); i++) {
+            ItemStack stack = ItemStack.CODEC.parse(ops, list.get(i)).result().orElse(ItemStack.EMPTY);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            if (!player.getInventory().add(stack)) {
+                player.level().addFreshEntity(new ItemEntity(player.level(),
+                        player.getX(), player.getY(), player.getZ(), stack));
+            }
+        }
+    }
+
+    private static ItemStack skullFor(LivingEntity entity) {
+        var key = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        String path = key == null ? "" : key.getPath();
+        return switch (path) {
+            case "wither_skeleton" -> new ItemStack(net.minecraft.world.item.Items.WITHER_SKELETON_SKULL);
+            case "skeleton", "stray", "bogged" -> new ItemStack(net.minecraft.world.item.Items.SKELETON_SKULL);
+            case "zombie", "husk", "drowned", "zombie_villager" -> new ItemStack(net.minecraft.world.item.Items.ZOMBIE_HEAD);
+            case "creeper" -> new ItemStack(net.minecraft.world.item.Items.CREEPER_HEAD);
+            case "piglin", "piglin_brute" -> new ItemStack(net.minecraft.world.item.Items.PIGLIN_HEAD);
+            case "ender_dragon" -> new ItemStack(net.minecraft.world.item.Items.DRAGON_HEAD);
+            case "player" -> new ItemStack(net.minecraft.world.item.Items.PLAYER_HEAD);
+            default -> ItemStack.EMPTY;
+        };
+    }
+
+    @SubscribeEvent
+    public void onServerStarting(ServerStartingEvent event) {
+        LOGGER.info("星红残骸 - 服务端启动完成。");
+    }
+}

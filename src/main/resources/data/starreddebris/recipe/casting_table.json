@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "X": "minecraft:cobblestone",
+    "I": "minecraft:iron_ingot",
+    "#": "#minecraft:logs",
+    "H": "minecraft:smithing_table",
+    "S": "minecraft:stick",
+    "P": "#minecraft:planks"
+  },
+  "pattern": [
+    "XIX",
+    "#H#",
+    "SPS"
+  ],
+  "result": {
+    "id": "starreddebris:casting_table",
+    "count": 1
+  }
+}

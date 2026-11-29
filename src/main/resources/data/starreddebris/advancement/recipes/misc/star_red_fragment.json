@@ -1,0 +1,33 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_star_red_debris": {
+      "conditions": {
+        "items": [
+          {
+            "items": "starreddebris:star_red_debris"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "starreddebris:star_red_fragment"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_star_red_debris"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "starreddebris:star_red_fragment",
+      "starreddebris:star_red_fragment_from_blasting"
+    ]
+  }
+}

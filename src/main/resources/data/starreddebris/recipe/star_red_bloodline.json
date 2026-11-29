@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "S": "minecraft:stick",
+    "L": "minecraft:leather",
+    "R": "starreddebris:star_red_ingot"
+  },
+  "pattern": [
+    "LRR",
+    "L  ",
+    "S  "
+  ],
+  "result": {
+    "id": "starreddebris:star_red_bloodline",
+    "count": 1
+  }
+}

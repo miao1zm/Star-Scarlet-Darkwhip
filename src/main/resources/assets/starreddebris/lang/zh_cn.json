@@ -1,0 +1,33 @@
+{
+  "itemGroup.starreddebris": "星红残骸",
+  "block.starreddebris.star_red_debris": "星红残骸矿石",
+  "block.starreddebris.casting_table": "铸造台",
+  "item.starreddebris.star_red_fragment": "星红碎片",
+  "item.starreddebris.star_red_ingot": "星红锭",
+  "item.starreddebris.star_red_bloodline": "星红血脉",
+  "gui.starreddebris.casting_table.slots": "槽位",
+  "gui.starreddebris.casting_table.cost": "消耗：1 级经验",
+
+  "starreddebris.forging.slots": "槽位 %s / %s",
+  "starreddebris.forging.keepsake": "终誓追随：死亡不掉落",
+  "starreddebris.forging.keepsake.combo": "终誓合一：经验修补",
+
+  "starreddebris.forging.cobblestone": "原石：攻击 +2 / 暴击 +1 / 修复 10",
+  "starreddebris.forging.star_red_ingot": "星红锭：攻击 +2 / 暴击 +1 / 耐久上限 +150 / 攻速 -0.25",
+  "starreddebris.forging.diamond": "钻石：攻击 +2 / 暴击 +1 / 耐久上限 +673 / 攻速 -0.25 / 横扫之刃 III",
+  "starreddebris.forging.emerald": "绿宝石：耐久上限 +200 / 速击（攻速 ×4/3）/ 抢夺 III",
+  "starreddebris.forging.iron_ingot": "铁锭：攻击 +4 / 暴击 +3",
+  "starreddebris.forging.gold_ingot": "金锭：攻速 -0.6 / 耐久上限 +20",
+  "starreddebris.forging.redstone": "红石：首级回收 I（生物头颅掉落 +10%）",
+  "starreddebris.forging.blaze_powder": "烈焰粉：耐久上限 +150 / 火焰附加 II",
+  "starreddebris.forging.fire_charge": "火焰弹：爆破攻击 I（命中爆炸，带火）",
+  "starreddebris.forging.netherite_ingot": "下界合金锭：修复 1360 / 攻击 +6 / 暴击 +4",
+  "starreddebris.forging.obsidian": "黑曜石：修复 300 / 攻击 +7 / 暴击 +6",
+  "starreddebris.forging.crying_obsidian": "哭泣的黑曜石：耐久上限 +300 / 攻击 +7 / 暴击 +6 / 命中反胃+虚弱",
+  "starreddebris.forging.heavy_core": "沉重核心：落差伤害（同重锤 ×0.9）",
+  "starreddebris.forging.breeze_rod": "风棒：耐久上限 +50 / 击退 I",
+  "starreddebris.forging.ghast_tear": "恶魂之泪：爆破攻击 I（火少、炸方块多）",
+  "starreddebris.forging.quartz_block": "石英块：攻击 +3 / 锋利 II",
+  "starreddebris.forging.totem_of_undying": "不死图腾：终誓追随（死亡不掉落）",
+  "starreddebris.forging.nether_star": "下界之星：终誓追随（死亡不掉落）"
+}
