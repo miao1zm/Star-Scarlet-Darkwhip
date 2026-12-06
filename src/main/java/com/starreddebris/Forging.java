@@ -69,7 +69,13 @@ public final class Forging {
         /** 图腾 / 下界之星：终誓追随，死亡不掉落。 */
         KEEP_ON_DEATH,
         /** 图腾 + 下界之星：经验修补。 */
-        MENDING
+        MENDING,
+
+        /** ice_crystal: 3x3 powder snow under target + frost damage */
+        ICE_BURST,
+
+        /** 冰球：命中后在对手脚下铺 3×3×3 细雪，并附加寒冰状态（不加额外伤害）。 */
+        ICE_BALL
     }
 
     public record EnchantSpec(ResourceKey<Enchantment> key, int level) {
@@ -119,6 +125,12 @@ public final class Forging {
                 0, 0, 0, 0, 0, 1, List.of(), Flag.KEEP_ON_DEATH));
         put(mat("minecraft:nether_star", "starreddebris.forging.nether_star",
                 0, 0, 0, 0, 0, 1, List.of(), Flag.KEEP_ON_DEATH));
+        put(mat("starreddebris:ice_crystal", "starreddebris.forging.ice_crystal", 1, 2, 10, 0, 0, 1, List.of(), Flag.ICE_BURST));
+        // 冰球：护符者 10% 掉落的战斗材料。材料本身不加数值，进的是 ICE_BALL 战斗 flag。
+        // 没有这一行，冰球就只是「能放进材料槽」的普通物品 —— isMaterial 判 false，
+        // 铸造台永远凑不出材料数，进度条自然一动不动。
+        put(mat("starreddebris:ice_ball", "starreddebris.forging.ice_ball",
+                0, 0, 0, 0, 0, 1, List.of(), Flag.ICE_BALL));
     }
 
     private static Material mat(String id, String label, double damage, double crit,
@@ -152,8 +164,30 @@ public final class Forging {
 
     // ---- 查询 ----
 
+    /** 铸造台受理的装备：两把血脉武器 + 星红护甲四件套。 */
     public static boolean canForge(ItemStack stack) {
-        return stack.is(StarRedDebris.STAR_RED_BLOODLINE.get());
+        return stack.is(StarRedDebris.STAR_RED_BLOODLINE.get())
+                || stack.is(com.starreddebris.ore.DarkChain.DARK_BLOODLINE.get())
+                || StarRedArmor.isArmor(stack);
+    }
+
+    /**
+     * 护甲能吃的材料白名单：终誓追随（不死图腾 / 下界之星）与纯耐久向的金锭。
+     * 其余材料全部带攻击 / 暴击 / 攻速 / 附魔 / 战斗 flag，属于「攻击向锻造」，护甲一口都不吃。
+     */
+    private static final Set<String> ARMOR_MATERIALS = Set.of(
+            "minecraft:totem_of_undying",
+            "minecraft:nether_star",
+            "minecraft:gold_ingot");
+
+    /** 这件材料能不能锻到这件装备上：武器全收，护甲只收白名单。 */
+    public static boolean materialAllowed(ItemStack equipment, ItemStack materialStack) {
+        if (!StarRedArmor.isArmor(equipment)) {
+            return true;
+        }
+        return materialOf(materialStack)
+                .map(material -> ARMOR_MATERIALS.contains(material.id()))
+                .orElse(false);
     }
 
     public static Optional<Material> materialOf(ItemStack materialStack) {
@@ -242,13 +276,20 @@ public final class Forging {
         CustomData.set(DataComponents.CUSTOM_DATA, equipment, tag);
     }
 
-    /** 把若干块材料锻进装备：追加记录 → 全量重算组件。 */
+    /** 把若干块材料锻进装备：追加记录 → 全量重算组件。护甲走另一套重算，避免属性被武器那套覆盖。 */
     public static void apply(ItemStack equipment, List<ItemStack> materialStacks, RegistryAccess registries) {
         List<String> ids = new ArrayList<>(materialIds(equipment));
         for (ItemStack stack : materialStacks) {
+            if (!materialAllowed(equipment, stack)) {
+                continue;
+            }
             materialOf(stack).ifPresent(material -> ids.add(material.id()));
         }
-        rebuild(equipment, ids, registries);
+        if (StarRedArmor.isArmor(equipment)) {
+            rebuildArmor(equipment, ids, registries);
+        } else {
+            rebuild(equipment, ids, registries);
+        }
     }
 
     private static void rebuild(ItemStack equipment, List<String> ids, RegistryAccess registries) {
@@ -334,11 +375,92 @@ public final class Forging {
             equipment.set(DataComponents.ENCHANTMENTS, mutable.toImmutable());
         }
 
+        // 数值汇总词条：让 material.crit() 真正被消费（旧代码累加后丢弃）
+        lore.add(Component.translatable("starreddebris.forging.stats",
+                        fmt(StarRedDebris.BLOODLINE_BASE_DAMAGE + damage),
+                        fmt(StarRedDebris.BLOODLINE_BASE_CRIT + crit),
+                        fmt(finalSpeed))
+                .withStyle(ChatFormatting.DARK_GRAY));
+
         // 词条 + 附魔光
         equipment.set(DataComponents.LORE, new ItemLore(lore));
         equipment.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
 
         // 锻造记录
+        writeMaterialIds(equipment, ids);
+    }
+
+    /**
+     * 护甲专用重算：只动耐久上限、词条、附魔，**不碰 ATTRIBUTE_MODIFIERS**。
+     *
+     * 武器的 rebuild() 会把属性修饰符整体覆盖成「主手攻击 / 攻速 / 攻击距离」，
+     * 直接套到护甲上会把护甲值、韧性、击退抗性一起抹掉。护甲的基础属性来自物品默认组件，
+     * 锻造只往上叠耐久与终誓追随，所以这里刻意不重建属性。
+     */
+    private static void rebuildArmor(ItemStack equipment, List<String> ids, RegistryAccess registries) {
+        int extraDurability = 0;
+        int repair = 0;
+        List<Component> lore = new ArrayList<>();
+        EnumSet<Flag> flags = EnumSet.noneOf(Flag.class);
+
+        for (String id : ids) {
+            Material material = MATERIALS.get(id);
+            if (material == null) {
+                continue;
+            }
+            extraDurability += material.maxDamage();
+            repair += material.repair();
+            flags.addAll(material.flags());
+            lore.add(Component.translatable(armorLabel(id)).withStyle(ChatFormatting.GRAY));
+        }
+
+        if (flags.contains(Flag.KEEP_ON_DEATH)) {
+            lore.add(Component.translatable("starreddebris.forging.keepsake").withStyle(ChatFormatting.GOLD));
+        }
+
+        // 图腾 + 下界之星 = 经验修补：护甲上照样成立，叠加到已有附魔上（不覆盖玩家自己上的附魔）
+        ItemEnchantments.Mutable enchantments = null;
+        if (ids.contains("minecraft:totem_of_undying") && ids.contains("minecraft:nether_star")) {
+            lore.add(Component.translatable("starreddebris.forging.keepsake.combo").withStyle(ChatFormatting.AQUA));
+            Registry<Enchantment> registry = registries.lookupOrThrow(Registries.ENCHANTMENT);
+            enchantments = new ItemEnchantments.Mutable(
+                    equipment.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
+            enchantments.set(registry.getOrThrow(Enchantments.MENDING), 1);
+        }
+
+        lore.add(Component.translatable("starreddebris.forging.slots", ids.size(), unlockedSlots(equipment))
+                .withStyle(ChatFormatting.DARK_GRAY));
+
+        // 耐久上限 = 物品默认耐久 + 材料加成（每次全量重算，所以不会叠加）
+        int baseDurability = new ItemStack(equipment.getItem()).getMaxDamage();
+        equipment.set(DataComponents.MAX_DAMAGE, baseDurability + extraDurability);
+        if (repair > 0) {
+            equipment.setDamageValue(Math.max(0, equipment.getDamageValue() - repair));
+        }
+        if (enchantments != null) {
+            equipment.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
+        }
+
+        equipment.set(DataComponents.LORE, new ItemLore(lore));
+        equipment.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        writeMaterialIds(equipment, ids);
+    }
+
+    /** 护甲的词条用护甲口径（武器词条里写的攻击 / 攻速对护甲没意义）。 */
+    private static String armorLabel(String id) {
+        return switch (id) {
+            case "minecraft:gold_ingot" -> "starreddebris.forging.armor.gold_ingot";
+            case "minecraft:totem_of_undying" -> "starreddebris.forging.armor.totem_of_undying";
+            case "minecraft:nether_star" -> "starreddebris.forging.armor.nether_star";
+            default -> {
+                Material material = MATERIALS.get(id);
+                yield material != null ? material.label() : id;
+            }
+        };
+    }
+
+    /** 把材料 id 列表写回 CUSTOM_DATA（武器 / 护甲共用）。 */
+    private static void writeMaterialIds(ItemStack equipment, List<String> ids) {
         CompoundTag tag = equipment.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         ListTag list = new ListTag();
         for (String id : ids) {
@@ -348,14 +470,42 @@ public final class Forging {
         CustomData.set(DataComponents.CUSTOM_DATA, equipment, tag);
     }
 
-    /** 暴击倍率：让暴击伤害 = 16 + 已用槽位（每块材料只 +1 暴击）。 */
+    /**
+     * 暴击倍率 =（基础暴击 16 + 材料暴击总和）/（基础攻击 8 + 材料攻击总和）。
+     *
+     * 旧实现写的是「16 + 已用槽位」，而 rebuild() 里累加的 material.crit() 完全没用上；
+     * 因为已实现的前三种材料（原石/星红锭/钻石）恰好都是 +1 暴击，所以没暴露。
+     * 一旦接上铁锭(+3)、下界合金锭(+4)、黑曜石(+6) 以及暴击为 0 的材料就会全错，
+     * 因此改为按材料表求和。
+     */
     public static float critMultiplier(ItemStack equipment) {
-        int n = Math.min(usedSlots(equipment), MAX_SLOTS);
         double normal = StarRedDebris.BLOODLINE_BASE_DAMAGE + totalDamage(equipment);
+        double critDamage = StarRedDebris.BLOODLINE_BASE_CRIT + totalCrit(equipment);
         if (normal <= 0) {
-            return 2.0F;
+            return (float) (StarRedDebris.BLOODLINE_BASE_CRIT / StarRedDebris.BLOODLINE_BASE_DAMAGE);
         }
-        return (float) ((StarRedDebris.BLOODLINE_BASE_CRIT + n) / normal);
+        // 暴击伤害不应低于普通攻击
+        return (float) Math.max(1.0, critDamage / normal);
+    }
+
+    /** 材料暴击加成总和（与 totalDamage 对称，供 critMultiplier 与词条使用）。 */
+    public static double totalCrit(ItemStack equipment) {
+        double crit = 0;
+        for (String id : materialIds(equipment)) {
+            Material material = MATERIALS.get(id);
+            if (material != null) {
+                crit += material.crit();
+            }
+        }
+        return crit;
+    }
+
+    /** 数值格式化：整数不带小数点，其余保留一位。 */
+    private static String fmt(double value) {
+        if (Math.abs(value - Math.rint(value)) < 1.0e-6) {
+            return String.valueOf((long) Math.rint(value));
+        }
+        return String.format(java.util.Locale.ROOT, "%.1f", value);
     }
 
     public static double totalDamage(ItemStack equipment) {

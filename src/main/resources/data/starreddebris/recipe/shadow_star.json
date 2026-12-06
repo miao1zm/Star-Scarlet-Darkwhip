@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:nether_star",
+    "minecraft:black_dye"
+  ],
+  "result": {
+    "id": "starreddebris:shadow_star",
+    "count": 1
+  }
+}

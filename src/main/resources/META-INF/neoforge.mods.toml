@@ -6,10 +6,12 @@ license = "${mod_license}"
     version = "${mod_version}"
     displayName = "${mod_name}"
     authors = "${mod_authors}"
+    # 图标：根目录 logo.png + 根目录 icon.png + assets 内的 icon.png 三份同图，
+    # 并同时声明 logoFile / iconFile —— PCL、FML 与各版本解析器认哪个都行，不会漏。
+    logoFile = "logo.png"
+    iconFile = "assets/starreddebris/icon.png"
     description = '''
-${mod_description}
-
-在主世界深处添加星红残骸矿石（y -64 ~ 7），挖掘后掉落星红碎片。
+A hardcore RPG mod adding the Star-Scarlet weapons, a custom Forge Table with 7 slots, multi-stage anvil upgrading, and the Frost Guardians. / 这是一个添加了星红黑暗鞭、专属7槽位铸造台、铁砧多段进阶以及冰雪护符者的硬核RPG模组。
 '''
 
 # 26.3 用 >= 下界而不是精确版本：26.3.x 补丁版与后续版本都能加载

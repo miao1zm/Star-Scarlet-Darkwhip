@@ -1,0 +1,15 @@
+{
+  "structures": [
+    {
+      "structure": "starreddebris:star_red_city",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 32,
+    "separation": 12,
+    "salt": 9283741,
+    "spread_type": "linear"
+  }
+}

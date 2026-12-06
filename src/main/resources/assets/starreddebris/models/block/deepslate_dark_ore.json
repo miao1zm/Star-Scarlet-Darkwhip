@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "starreddebris:block/deepslate_dark_ore"
+  }
+}

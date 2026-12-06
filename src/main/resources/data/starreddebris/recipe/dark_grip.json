@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "starreddebris:star_red_bloodline",
+    "minecraft:black_dye"
+  ],
+  "result": {
+    "id": "starreddebris:dark_grip",
+    "count": 1
+  }
+}

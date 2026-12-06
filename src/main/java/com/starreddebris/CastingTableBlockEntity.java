@@ -142,7 +142,8 @@ public class CastingTableBlockEntity extends BlockEntity implements MenuProvider
             ItemStack stack = items.get(slot);
             if (isHead(stack)) {
                 headSlots.add(slot);
-            } else if (Forging.materialOf(stack).isPresent()) {
+            } else if (Forging.materialOf(stack).isPresent() && Forging.materialAllowed(equipment, stack)) {
+                // 护甲不吃攻击向材料：结算层再挡一次，材料留在槽里不消耗
                 materialSlots.add(slot);
             }
         }

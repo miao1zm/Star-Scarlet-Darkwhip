@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_black_heart": {
+      "conditions": {
+        "items": [
+          {
+            "items": "starreddebris:black_heart"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "starreddebris:shadow_of_darkness"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_black_heart"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "starreddebris:shadow_of_darkness"
+    ]
+  }
+}

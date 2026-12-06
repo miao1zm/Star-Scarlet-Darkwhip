@@ -1,6 +1,13 @@
 package com.starreddebris;
 
 import com.mojang.logging.LogUtils;
+import com.starreddebris.monster.IceBallEntity;
+import com.starreddebris.monster.IceFreezeEffect;
+import com.starreddebris.monster.IceSpikeEntity;
+import com.starreddebris.monster.ServerTasks;
+import com.starreddebris.monster.TalismanKeeper;
+import com.starreddebris.worldgen.StarRedCityPiece;
+import com.starreddebris.worldgen.StarRedCityStructure;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -32,6 +39,13 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.levelgen.structure.StructureType;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -82,6 +96,82 @@ public class StarRedDebris {
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
 
+    // ---- 世界生成：星红之城（冰刺平原，每 4×4 区块 10% 概率）----
+    public static final DeferredRegister<StructureType<?>> STRUCTURE_TYPES =
+            DeferredRegister.create(Registries.STRUCTURE_TYPE, MODID);
+    public static final DeferredRegister<StructurePieceType> STRUCTURE_PIECES =
+            DeferredRegister.create(Registries.STRUCTURE_PIECE, MODID);
+
+    public static final DeferredHolder<StructureType<?>, StructureType<StarRedCityStructure>> STAR_RED_CITY_STRUCTURE_TYPE =
+            STRUCTURE_TYPES.register("star_red_city", () -> () -> StarRedCityStructure.CODEC);
+
+    /** 片段类型必须注册：片段会连类型一起写进区块存档，重载时要靠它还原。 */
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> STAR_RED_CITY_PIECE =
+            STRUCTURE_PIECES.register("star_red_city", () -> (StructurePieceType) StarRedCityPiece::new);
+
+    // ---- 模块一：护符者（Core Monster）----
+    public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
+            DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
+    public static final DeferredRegister<MobEffect> MOB_EFFECTS =
+            DeferredRegister.create(Registries.MOB_EFFECT, MODID);
+
+    public static final DeferredHolder<EntityType<?>, EntityType<TalismanKeeper>> TALISMAN_KEEPER =
+            ENTITY_TYPES.register("talisman_keeper",
+                    id -> EntityType.Builder.of(TalismanKeeper::new, MobCategory.MONSTER)
+                            .sized(0.7F, 2.1F)
+                            .eyeHeight(1.9F)
+                            .clientTrackingRange(10)
+                            .build(ResourceKey.create(Registries.ENTITY_TYPE, id)));
+
+    /** 寒冰状态：8 分钟减速 + 细雪式掉血。 */
+    public static final DeferredHolder<MobEffect, MobEffect> ICE_FREEZE =
+            MOB_EFFECTS.register("ice_freeze", IceFreezeEffect::new);
+
+    /** 冰晶：护符者 1% 掉落。 */
+    public static final DeferredItem<Item> ICE_CRYSTAL = ITEMS.registerSimpleItem("ice_crystal");
+
+    /** 冰刺（实体）：唤魔者尖牙的蓝色版，只在冰刺技能里出现。 */
+    public static final DeferredHolder<EntityType<?>, EntityType<IceSpikeEntity>> ICE_SPIKE =
+            ENTITY_TYPES.register("ice_spike",
+                    id -> EntityType.Builder.<IceSpikeEntity>of(IceSpikeEntity::new, MobCategory.MISC)
+                            .sized(0.9F, 1.0F)
+                            .clientTrackingRange(6)
+                            .updateInterval(2)
+                            .build(ResourceKey.create(Registries.ENTITY_TYPE, id)));
+
+    /** 冰球（实体）。贴图载体是 ice_ball 物品，换美术直接替换贴图即可。 */
+    public static final DeferredHolder<EntityType<?>, EntityType<IceBallEntity>> ICE_BALL_ENTITY =
+            ENTITY_TYPES.register("ice_ball",
+                    id -> EntityType.Builder.<IceBallEntity>of(IceBallEntity::new, MobCategory.MISC)
+                            .sized(0.25F, 0.25F)
+                            .clientTrackingRange(4)
+                            .updateInterval(10)
+                            .build(ResourceKey.create(Registries.ENTITY_TYPE, id)));
+
+    public static final DeferredItem<Item> ICE_BALL = ITEMS.registerItem("ice_ball", IceBallThrowItem::new);
+
+    /** 寒冰模式药水（创造模式测试道具）。 */
+    public static final DeferredItem<Item> ICE_MODE_POTION =
+            ITEMS.registerItem("ice_mode_potion", IceModePotion::new);
+
+    /** 护符者刷怪蛋。 */
+    public static final DeferredItem<Item> TALISMAN_KEEPER_SPAWN_EGG =
+            ITEMS.registerItem("talisman_keeper_spawn_egg", KeeperSpawnEgg::new);
+
+    /** 冰刺方块：冰球砸到方块后留下，木镐及以上可挖，掉落冰晶。 */
+    public static final DeferredBlock<IceSpikeBlock> ICE_SPIKE_BLOCK =
+            BLOCKS.registerBlock("ice_spike", IceSpikeBlock::new,
+                    properties -> properties
+                            .mapColor(MapColor.ICE)
+                            .strength(1.2F)
+                            .sound(SoundType.GLASS)
+                            .requiresCorrectToolForDrops()
+                            .noOcclusion()
+                            .dynamicShape());
+
+    public static final DeferredItem<BlockItem> ICE_SPIKE_BLOCK_ITEM =
+            ITEMS.registerSimpleBlockItem("ice_spike", ICE_SPIKE_BLOCK);
+
     // ---- 星红血脉的数值（都基于玩家基础属性：攻击 1.0 / 攻速 4.0 / 攻击距离 3.0）----
     /** 639 点耐久。 */
     public static final int BLOODLINE_BASE_DURABILITY = 639;
@@ -97,7 +187,7 @@ public class StarRedDebris {
 
     public static final Identifier BLOODLINE_REACH_ID =
             Identifier.fromNamespaceAndPath(MODID, "bloodline_entity_interaction_range");
-    private static final TagKey<Item> STAR_RED_REPAIR_MATERIALS =
+    public static final TagKey<Item> STAR_RED_REPAIR_MATERIALS =
             TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MODID, "star_red_repair_materials"));
 
     /** 星红残骸矿石：硬度 3.0，抗爆 6.0，亮度 9（与红石矿石一致），需正确工具才掉落。 */
@@ -118,6 +208,19 @@ public class StarRedDebris {
 
     public static final DeferredItem<BlockItem> STAR_RED_DEBRIS_ITEM =
             ITEMS.registerSimpleBlockItem("star_red_debris", STAR_RED_DEBRIS);
+
+    // ---- 星红护甲四件套（数值见 StarRedArmor：护甲 3/8/6/3、韧性 4、击退抗性 10%）----
+    public static final DeferredItem<Item> STAR_RED_HELMET =
+            ITEMS.registerItem("star_red_helmet", Item::new, StarRedArmor::helmet);
+
+    public static final DeferredItem<Item> STAR_RED_CHESTPLATE =
+            ITEMS.registerItem("star_red_chestplate", Item::new, StarRedArmor::chestplate);
+
+    public static final DeferredItem<Item> STAR_RED_LEGGINGS =
+            ITEMS.registerItem("star_red_leggings", Item::new, StarRedArmor::leggings);
+
+    public static final DeferredItem<Item> STAR_RED_BOOTS =
+            ITEMS.registerItem("star_red_boots", Item::new, StarRedArmor::boots);
 
     /** 星红血脉：耐久 639 / 普通攻击 8 / 攻击速度 1.7 / 攻击距离 5 / 暴击 16。 */
     public static final DeferredItem<Item> STAR_RED_BLOODLINE = ITEMS.registerItem("star_red_bloodline",
@@ -188,12 +291,35 @@ public class StarRedDebris {
                         output.accept(STAR_RED_INGOT.get());
                         output.accept(STAR_RED_FRAGMENT.get());
                         output.accept(STAR_RED_BLOODLINE.get());
+                        output.accept(STAR_RED_HELMET.get());
+                        output.accept(STAR_RED_CHESTPLATE.get());
+                        output.accept(STAR_RED_LEGGINGS.get());
+                        output.accept(STAR_RED_BOOTS.get());
                         output.accept(CASTING_TABLE_ITEM.get());
+                        output.accept(ICE_CRYSTAL.get());
+                        output.accept(ICE_SPIKE_BLOCK_ITEM.get());
+                        output.accept(ICE_BALL.get());
+                        output.accept(TALISMAN_KEEPER_SPAWN_EGG.get());
+                        output.accept(ICE_MODE_POTION.get());
+                        output.accept(com.starreddebris.ore.DarkOre.DARK_ORE_ITEM.get());
+                        output.accept(com.starreddebris.ore.DarkOre.DEEPSLATE_DARK_ORE_ITEM.get());
+                        output.accept(com.starreddebris.ore.DarkOre.DARK_FRAGMENT.get());
+                        output.accept(com.starreddebris.ore.DarkChain.DARK_ORB.get());
+                        output.accept(com.starreddebris.ore.DarkChain.SHADOW_STAR.get());
+                        output.accept(com.starreddebris.ore.DarkChain.BLACK_HEART.get());
+                        output.accept(com.starreddebris.ore.DarkChain.SHADOW_OF_DARKNESS.get());
+                        output.accept(com.starreddebris.ore.DarkChain.DARK_GRIP.get());
+                        output.accept(com.starreddebris.ore.DarkChain.DARK_BLOODLINE.get());
                     })
                     .build());
 
     public StarRedDebris(IEventBus modEventBus) {
         modEventBus.addListener(this::commonSetup);
+
+        // 黑暗矿石（世界生成模块）：方块 / 物品 / 创造模式物品栏都在 DarkOre 里，纯增量注册
+        com.starreddebris.ore.DarkOre.register(modEventBus);
+        // 黑暗血脉合成链（黑暗之球 → … → 黑暗血脉）：物品、铁砧进阶、暴击都在 DarkChain 里
+        com.starreddebris.ore.DarkChain.register(modEventBus);
 
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);
@@ -201,13 +327,31 @@ public class StarRedDebris {
         BLOCK_ENTITIES.register(modEventBus);
         MENUS.register(modEventBus);
 
+        STRUCTURE_TYPES.register(modEventBus);
+        STRUCTURE_PIECES.register(modEventBus);
+        ENTITY_TYPES.register(modEventBus);
+        MOB_EFFECTS.register(modEventBus);
+
+        modEventBus.addListener(StarRedDebris::onEntityAttributes);
+        modEventBus.addListener(KeeperSpawnPlacements::onRegisterSpawnPlacements);
+
         // 界面只在客户端注册（26.3: MenuScreens.register 是 private，必须走事件）
+        // 注意：这里刻意不注册任何 GUI 层 / 屏幕覆盖（寒冰状态不做全屏染色，只留 MobEffect 本身）
         if (net.neoforged.fml.loading.FMLEnvironment.getDist().isClient()) {
             modEventBus.addListener(ClientScreens::onRegisterScreens);
+            modEventBus.addListener(ClientRenderers::onRegisterRenderers);
         }
 
         NeoForge.EVENT_BUS.register(this);
         NeoForge.EVENT_BUS.addListener(SelfTestCommand::onRegisterCommands);
+        NeoForge.EVENT_BUS.addListener(com.starreddebris.ore.DarkOreCommand::onRegisterCommands);
+        // 兜底生成：新区块载入时直接埋矿（不依赖 biome 标签，整合包自定义 biome 也能出矿）
+        NeoForge.EVENT_BUS.addListener(com.starreddebris.ore.DarkOreRetrogen::onChunkLoad);
+        NeoForge.EVENT_BUS.addListener(com.starreddebris.IceBurstCombat::onAttackEntity);
+        NeoForge.EVENT_BUS.addListener(StarRedDebris::onServerTick);
+        NeoForge.EVENT_BUS.addListener(KeeperTestCommand::onRegisterCommands);
+        NeoForge.EVENT_BUS.addListener(KeeperAssertCommand::onRegisterCommands);
+        NeoForge.EVENT_BUS.addListener(com.starreddebris.monster.KeeperFireWeakness::onIncomingDamage);
         modEventBus.addListener(this::addCreative);
     }
 
@@ -215,6 +359,23 @@ public class StarRedDebris {
     public static void log(String message) {
         LOGGER.info(message);
     }
+
+    /** 护符者的属性注册（mod bus）。 */
+    public static void onEntityAttributes(EntityAttributeCreationEvent event) {
+        event.put(TALISMAN_KEEPER.get(), TalismanKeeper.createAttributes().build());
+    }
+
+    /** 冰球 / 延迟任务的服务端 tick 驱动；顺便每 5 秒兜底检查一次城里的护符者。 */
+    public static void onServerTick(ServerTickEvent.Post event) {
+        ServerTasks.tick();
+        if (++keeperCheckTimer >= 100) {
+            keeperCheckTimer = 0;
+            com.starreddebris.monster.CityKeeperSpawner.tick(event.getServer());
+            com.starreddebris.monster.PowderSnowSpawner.tick(event.getServer());
+        }
+    }
+
+    private static int keeperCheckTimer = 0;
 
     private void commonSetup(FMLCommonSetupEvent event) {
         LOGGER.info("星红残骸模组已加载（Star Red Debris mod loaded）!");
@@ -230,6 +391,10 @@ public class StarRedDebris {
         }
         if (event.getTabKey() == COMBAT_TAB) {
             event.accept(STAR_RED_BLOODLINE.get());
+            event.accept(STAR_RED_HELMET.get());
+            event.accept(STAR_RED_CHESTPLATE.get());
+            event.accept(STAR_RED_LEGGINGS.get());
+            event.accept(STAR_RED_BOOTS.get());
         }
         if (event.getTabKey() == FUNCTIONAL_BLOCKS_TAB) {
             event.accept(CASTING_TABLE_ITEM.get());
@@ -299,7 +464,7 @@ public class StarRedDebris {
     public void onAttackEntity(AttackEntityEvent event) {
         Player player = event.getEntity();
         ItemStack weapon = player.getMainHandItem();
-        if (!weapon.is(STAR_RED_BLOODLINE.get()) || !(event.getTarget() instanceof LivingEntity target)) {
+        if (!Forging.canForge(weapon) || !(event.getTarget() instanceof LivingEntity target)) {
             return;
         }
         if (player.level().isClientSide()) {
@@ -332,7 +497,7 @@ public class StarRedDebris {
             return;
         }
         ItemStack weapon = player.getMainHandItem();
-        if (!weapon.is(STAR_RED_BLOODLINE.get()) || !Forging.hasFlag(weapon, Forging.Flag.FALL_DAMAGE)) {
+        if (!Forging.canForge(weapon) || !Forging.hasFlag(weapon, Forging.Flag.FALL_DAMAGE)) {
             return;
         }
         if (!MaceItem.canSmashAttack(player)) {
@@ -364,7 +529,7 @@ public class StarRedDebris {
             Iterator<ItemEntity> it = event.getDrops().iterator();
             while (it.hasNext()) {
                 ItemStack stack = it.next().getItem();
-                if (stack.is(STAR_RED_BLOODLINE.get()) && Forging.hasFlag(stack, Forging.Flag.KEEP_ON_DEATH)) {
+                if (Forging.canForge(stack) && Forging.hasFlag(stack, Forging.Flag.KEEP_ON_DEATH)) {
                     kept.add(stack.copy());
                     it.remove();
                 }
@@ -378,7 +543,7 @@ public class StarRedDebris {
             return;
         }
         ItemStack weapon = killer.getMainHandItem();
-        if (!weapon.is(STAR_RED_BLOODLINE.get()) || !Forging.hasFlag(weapon, Forging.Flag.HEAD_BONUS)) {
+        if (!Forging.canForge(weapon) || !Forging.hasFlag(weapon, Forging.Flag.HEAD_BONUS)) {
             return;
         }
         LivingEntity dead = event.getEntity();

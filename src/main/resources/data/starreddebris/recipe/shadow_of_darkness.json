@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "E": "minecraft:emerald",
+    "D": "minecraft:black_dye",
+    "H": "starreddebris:black_heart",
+    "T": "minecraft:stick"
+  },
+  "pattern": [
+    "EDE",
+    "DHD",
+    "TDE"
+  ],
+  "result": {
+    "id": "starreddebris:shadow_of_darkness",
+    "count": 1
+  }
+}

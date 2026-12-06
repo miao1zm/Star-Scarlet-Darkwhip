@@ -1,6 +1,9 @@
 {
   "values": [
     "starreddebris:star_red_debris",
-    "starreddebris:casting_table"
+    "starreddebris:casting_table",
+    "starreddebris:ice_spike",
+    "starreddebris:dark_ore",
+    "starreddebris:deepslate_dark_ore"
   ]
 }

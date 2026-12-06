@@ -1,0 +1,7 @@
+{
+  "type": "starreddebris:star_red_city",
+  "biomes": "minecraft:ice_spikes",
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin"
+}

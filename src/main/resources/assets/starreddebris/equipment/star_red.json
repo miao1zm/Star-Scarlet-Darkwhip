@@ -1,0 +1,19 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "starreddebris:star_red"
+      }
+    ],
+    "humanoid_baby": [
+      {
+        "texture": "starreddebris:star_red"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "starreddebris:star_red"
+      }
+    ]
+  }
+}

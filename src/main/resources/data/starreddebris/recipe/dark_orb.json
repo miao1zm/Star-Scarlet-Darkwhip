@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "F": "starreddebris:dark_fragment",
+    "I": "starreddebris:ice_crystal"
+  },
+  "pattern": [
+    "FFF",
+    "FIF",
+    "FFF"
+  ],
+  "result": {
+    "id": "starreddebris:dark_orb",
+    "count": 1
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_star_red_ingot": {
+      "conditions": {
+        "items": [
+          {
+            "items": "starreddebris:star_red_ingot"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "starreddebris:star_red_leggings"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_star_red_ingot"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "starreddebris:star_red_leggings"
+    ]
+  }
+}

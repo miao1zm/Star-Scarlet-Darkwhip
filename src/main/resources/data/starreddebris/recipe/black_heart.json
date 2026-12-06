@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "R": "starreddebris:star_red_ingot",
+    "O": "starreddebris:dark_orb",
+    "N": "minecraft:netherite_ingot",
+    "S": "starreddebris:shadow_star"
+  },
+  "pattern": [
+    "RON",
+    "OSO",
+    "NOR"
+  ],
+  "result": {
+    "id": "starreddebris:black_heart",
+    "count": 1
+  }
+}

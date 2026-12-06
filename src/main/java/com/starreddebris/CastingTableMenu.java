@@ -209,6 +209,10 @@ public class CastingTableMenu extends AbstractContainerMenu {
             if (!Forging.isMaterial(stack)) {
                 continue;
             }
+            // 护甲只吃白名单（终誓追随 / 金锭）：其余攻击向材料当成没放，不扣经验、不开工
+            if (!Forging.materialAllowed(equipment, stack)) {
+                continue;
+            }
             // 每种材料只能锻一次：已经锻过就直接判定无效（不扣经验、不开工）
             if (Forging.hasMaterial(equipment, stack)) {
                 return;

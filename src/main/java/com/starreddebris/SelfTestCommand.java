@@ -47,6 +47,8 @@ public final class SelfTestCommand {
             caseSlots(registries, out);
             caseCombos(registries, out);
             caseEnchant(registries, out);
+            // 黑暗系列（矿石注册 / 黑暗血脉数值 / 铁砧双向 / 进度与配方注册）
+            out.addAll(com.starreddebris.ore.DarkChainSelfTest.run(registries));
         } catch (Throwable t) {
             out.add("FAIL exception: " + t);
         }
@@ -76,10 +78,24 @@ public final class SelfTestCommand {
                 "glint=" + weapon.get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE));
         check(out, "forge.iron.lore", weapon.get(DataComponents.LORE) != null, "lore present");
 
-        double expectedCrit = (StarRedDebris.BLOODLINE_BASE_CRIT + used) / (StarRedDebris.BLOODLINE_BASE_DAMAGE + damage);
+        // 暴击必须来自材料表的 crit 总和（旧实现误用「已用槽位数」，铁锭 +3 会被算成 +1）
+        double totalCrit = Forging.totalCrit(weapon);
+        check(out, "forge.iron.totalCrit", Math.abs(totalCrit - 3.0) < 1e-6, "totalCrit=" + totalCrit);
+
+        double expectedCrit = (StarRedDebris.BLOODLINE_BASE_CRIT + totalCrit)
+                / (StarRedDebris.BLOODLINE_BASE_DAMAGE + damage);
         check(out, "forge.iron.critMultiplier",
                 Math.abs(Forging.critMultiplier(weapon) - expectedCrit) < 1e-4,
                 "crit=" + Forging.critMultiplier(weapon) + " expected=" + expectedCrit);
+
+        // 暴击为 0 的材料不能凭空加暴击（绿宝石 +200 耐久 / 速击 / 抢夺 III）
+        ItemStack emeraldWeapon = bloodline();
+        Forging.apply(emeraldWeapon, List.of(new ItemStack(Items.EMERALD)), registries);
+        check(out, "forge.emerald.totalCrit", Math.abs(Forging.totalCrit(emeraldWeapon)) < 1e-6,
+                "totalCrit=" + Forging.totalCrit(emeraldWeapon));
+        check(out, "forge.emerald.critMultiplier",
+                Math.abs(Forging.critMultiplier(emeraldWeapon) - 2.0F) < 1e-4,
+                "crit=" + Forging.critMultiplier(emeraldWeapon) + " expected=2.0");
     }
 
     /** 同类材料只能一次：hasMaterial 必须拦截第二次。 */
