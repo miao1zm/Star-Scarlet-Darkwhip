@@ -57,7 +57,10 @@ public class StarRedCityStructure extends Structure {
                 pieces -> addPieces(context, pieces));
     }
 
-    private static void addPieces(GenerationContext context, StructurePiecesBuilder pieces) {
+    /** 放 Piece 的逻辑。可见性为 {@code protected}：暗红维度版
+     *  {@code com.starreddebris.crimson.worldgen.CrimsonCityStructure} 复用同一模板与 Piece，
+     *  冰刺平原的行为完全不变。 */
+    protected static void addPieces(GenerationContext context, StructurePiecesBuilder pieces) {
         ChunkPos chunkPos = context.chunkPos();
         int centerX = chunkPos.getMiddleBlockX();
         int centerZ = chunkPos.getMiddleBlockZ();

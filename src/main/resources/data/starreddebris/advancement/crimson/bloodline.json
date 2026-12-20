@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "starreddebris:star_red_bloodline"
+    },
+    "title": {
+      "translate": "advancements.starreddebris.crimson.bloodline.title"
+    },
+    "description": {
+      "translate": "advancements.starreddebris.crimson.bloodline.description"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false,
+    "background": "starreddebris:advancement/background"
+  },
+  "criteria": {
+    "code": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "code"
+    ]
+  ],
+  "sends_telemetry_event": false
+}

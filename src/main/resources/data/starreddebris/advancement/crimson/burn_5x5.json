@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "starreddebris:crimson_flint_and_steel"
+    },
+    "title": {
+      "translate": "advancements.starreddebris.crimson.burn_5x5.title"
+    },
+    "description": {
+      "translate": "advancements.starreddebris.crimson.burn_5x5.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "code": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "code"
+    ]
+  ],
+  "sends_telemetry_event": false,
+  "parent": "starreddebris:crimson/portal_star_trail"
+}

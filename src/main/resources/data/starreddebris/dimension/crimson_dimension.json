@@ -1,0 +1,11 @@
+{
+  "type": "starreddebris:crimson",
+  "generator": {
+    "type": "minecraft:noise",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "starreddebris:crimson_wastes"
+    },
+    "settings": "starreddebris:crimson_islands"
+  }
+}

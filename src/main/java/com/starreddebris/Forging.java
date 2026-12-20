@@ -190,6 +190,11 @@ public final class Forging {
                 .orElse(false);
     }
 
+    /** 全部可锻造材料 id（供怪物随机锻造血脉等逻辑使用）。 */
+    public static List<String> materialIdsAll() {
+        return List.copyOf(MATERIALS.keySet());
+    }
+
     public static Optional<Material> materialOf(ItemStack materialStack) {
         if (materialStack.isEmpty()) {
             return Optional.empty();

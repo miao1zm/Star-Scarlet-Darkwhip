@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "starreddebris:star_crimson_stone"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "starreddebris:blocks/star_crimson_stone"
+}

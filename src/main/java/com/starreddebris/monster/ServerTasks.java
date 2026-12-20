@@ -32,18 +32,30 @@ public final class ServerTasks {
         if (TASKS.isEmpty()) {
             return;
         }
-        Iterator<ScheduledTask> it = TASKS.iterator();
-        while (it.hasNext()) {
-            ScheduledTask task = it.next();
+        // 任务体里可能会再 schedule（陨石波、冰刺场），直接迭代原表会抛
+        // ConcurrentModificationException 并把服务端 tick 打崩 —— 这里先拷贝一份再跑。
+        List<ScheduledTask> snapshot = new ArrayList<>(TASKS);
+        TASKS.clear();
+        for (ScheduledTask task : snapshot) {
             if (--task.delay <= 0) {
                 task.runnable.run();
-                it.remove();
+            } else {
+                TASKS.add(task);
             }
         }
     }
 
     public static void clear() {
         TASKS.clear();
+    }
+
+    /** 服务器关闭/退出存档时清空残留延迟任务，避免旧 ServerLevel 闭包在下一个存档执行。 */
+    public static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
+        clear();
+    }
+
+    public static int pendingTasks() {
+        return TASKS.size();
     }
 
     /** 生成一根冰刺实体。 */

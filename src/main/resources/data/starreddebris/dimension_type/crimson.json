@@ -1,0 +1,40 @@
+{
+  "coordinate_scale": 1.0,
+  "has_skylight": true,
+  "has_ceiling": false,
+  "has_ender_dragon_fight": false,
+  "ambient_light": 0.12,
+  "has_fixed_time": true,
+  "monster_spawn_light_level": 0,
+  "monster_spawn_block_light_limit": 0,
+  "logical_height": 256,
+  "min_y": 0,
+  "height": 256,
+  "infiniburn": "#starreddebris:infiniburn_crimson",
+  "skybox": "overworld",
+  "cardinal_light": "default",
+  "attributes": {
+    "minecraft:gameplay/bed_rule": {
+      "can_sleep": "always",
+      "can_set_spawn": "never",
+      "destroy_on_use": false,
+      "destroy_on_leave": false
+    },
+    "minecraft:gameplay/respawn_anchor_works": false,
+    "minecraft:gameplay/water_evaporates": false,
+    "minecraft:visual/sky_color": "#5A0A0A",
+    "minecraft:visual/fog_color": "#3A0808",
+    "minecraft:visual/fog_start_distance": 24.0,
+    "minecraft:visual/fog_end_distance": 160.0,
+    "minecraft:visual/sky_fog_end_distance": 512.0,
+    "minecraft:visual/sky_light_color": "#FF6040",
+    "minecraft:visual/sky_light_factor": 0.35,
+    "minecraft:visual/star_brightness": 1.0,
+    "minecraft:visual/star_angle": 0.0,
+    "minecraft:visual/sun_angle": 180.0,
+    "minecraft:visual/moon_angle": 180.0,
+    "minecraft:visual/sunrise_sunset_color": "#00000000",
+    "minecraft:visual/cloud_color": "#00000000",
+    "minecraft:visual/ambient_light_color": "#804040"
+  }
+}

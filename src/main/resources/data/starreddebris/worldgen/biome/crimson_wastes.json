@@ -1,0 +1,36 @@
+{
+  "attributes": {
+    "minecraft:gameplay/natural_mob_spawns": {
+      "argument": {
+        "spawn_costs": {},
+        "spawns_by_category": {}
+      },
+      "modifier": "override"
+    }
+  },
+  "carvers": [],
+  "downfall": 0.0,
+  "effects": {
+    "water_color": "#FF4040",
+    "water_fog_color": "#3A0808"
+  },
+  "features": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      "starreddebris:star_red_debris_crimson"
+    ],
+    [],
+    [],
+    [],
+    [
+      "starreddebris:crimson_air_zone"
+    ]
+  ],
+  "has_precipitation": false,
+  "temperature": 2.0
+}

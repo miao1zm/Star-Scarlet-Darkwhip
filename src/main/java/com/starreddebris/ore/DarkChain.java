@@ -125,10 +125,16 @@ public final class DarkChain {
 
     private static boolean tryCombine(AnvilUpdateEvent event, ItemStack left, ItemStack right) {
         if (left.is(StarRedDebris.STAR_RED_BLOODLINE.get()) && right.is(Items.DYE.black())) {
-            return setResult(event, new ItemStack(DARK_GRIP.get()));
+            // 保留星红血脉原有锻造词条/附魔/数据组件（不能洗掉）
+            ItemStack output = new ItemStack(DARK_GRIP.get());
+            output.applyComponents(left.getComponentsPatch());
+            return setResult(event, output);
         }
         if (left.is(DARK_GRIP.get()) && right.is(SHADOW_OF_DARKNESS.get())) {
-            return setResult(event, new ItemStack(DARK_BLOODLINE.get()));
+            // 黑暗握把已携带上一步复制的组件，继续保留到黑暗血脉
+            ItemStack output = new ItemStack(DARK_BLOODLINE.get());
+            output.applyComponents(left.getComponentsPatch());
+            return setResult(event, output);
         }
         return false;
     }

@@ -8,6 +8,22 @@ import com.starreddebris.monster.ServerTasks;
 import com.starreddebris.monster.TalismanKeeper;
 import com.starreddebris.worldgen.StarRedCityPiece;
 import com.starreddebris.worldgen.StarRedCityStructure;
+// ---- 1.5.0 暗红维度（Crimson Dimension）----
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.starreddebris.crimson.CrimsonCommands;
+import com.starreddebris.crimson.CrimsonEvents;
+import com.starreddebris.crimson.CrimsonNetwork;
+import com.starreddebris.crimson.block.BurningEggBlock;
+import com.starreddebris.crimson.block.CrimsonPortalBlock;
+import com.starreddebris.crimson.block.SanmeiFireBlock;
+import com.starreddebris.crimson.client.CrimsonClientEvents;
+import com.starreddebris.crimson.monster.MeteorEntity;
+import com.starreddebris.crimson.monster.MiniSunEntity;
+import com.starreddebris.crimson.monster.SunBirdEntity;
+import com.starreddebris.crimson.monster.WeaverBirdEntity;
+import com.starreddebris.crimson.worldgen.CrimsonCityStructure;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -255,6 +271,154 @@ public class StarRedDebris {
             MENUS.register("casting_table",
                     () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(CastingTableMenu::new));
 
+    // ==================== 1.5.0：暗红维度（Crimson Dimension）====================
+    //
+    // 骨架约定（PLAN §6.1 / §11）：主类只负责“字段 + 注册器 + 监听器挂接”，
+    // 所有玩法逻辑都在 com.starreddebris.crimson.* 里由 C 填充。
+    // 凡是被 PLAN §10.2 列为“未核对”的 API（SavedData / CustomPacketPayload /
+    // ChunkGenerator 抽象方法），这里一律不写死签名，只留 TODO。
+
+    /**
+     * 自定义区块生成器注册器。
+     *
+     * <p>26.3 的 {@code Registries.CHUNK_GENERATOR} 存的是 {@code Codec<? extends ChunkGenerator>}。</p>
+     *
+     * <p>TODO(C)：{@code com.starreddebris.crimson.worldgen.CrimsonChunkGenerator} 改成真正
+     * {@code extends ChunkGenerator} 并给出 {@code CODEC} 之后，在这里补一行：</p>
+     * <pre>
+     * public static final DeferredHolder&lt;Codec&lt;? extends ChunkGenerator&gt;, MapCodec&lt;CrimsonChunkGenerator&gt;&gt;
+     *         CRIMSON_ISLANDS = CRIMSON_GENERATORS.register("crimson_islands", () -&gt; CrimsonChunkGenerator.CODEC);
+     * </pre>
+     * <p>在此之前不要注册空 Codec——否则数据包会解析出一个“假生成器”，维度加载必然崩。</p>
+     */
+    /** 暗红维度的自定义 Feature 类型注册器（26.3：类型注册表是 FEATURE_TYPE，值是 MapCodec）。 */
+    public static final DeferredRegister<com.mojang.serialization.MapCodec<
+            ? extends net.minecraft.world.level.levelgen.feature.Feature>> CRIMSON_FEATURES =
+            DeferredRegister.create(Registries.FEATURE_TYPE, MODID);
+
+    public static final DeferredHolder<com.mojang.serialization.MapCodec<
+            ? extends net.minecraft.world.level.levelgen.feature.Feature>,
+            com.mojang.serialization.MapCodec<com.starreddebris.crimson.worldgen.CrimsonAirZoneFeature>> CRIMSON_AIR_ZONE =
+            CRIMSON_FEATURES.register("crimson_air_zone",
+                    () -> com.starreddebris.crimson.worldgen.CrimsonAirZoneFeature.CODEC);
+
+    public static final DeferredRegister<MapCodec<? extends ChunkGenerator>> CRIMSON_GENERATORS =
+            DeferredRegister.create(Registries.CHUNK_GENERATOR, MODID);
+
+    /** 暗红维度版星红之城的结构类型（是否真的长出来由 {@link CrimsonCityStructure} 决定）。 */
+    public static final DeferredHolder<StructureType<?>, StructureType<CrimsonCityStructure>> CRIMSON_CITY_STRUCTURE_TYPE =
+            STRUCTURE_TYPES.register("crimson_city", () -> () -> CrimsonCityStructure.CODEC);
+
+    // ---- 方块（贴图/模型/掉落表由 C 出；这里只保证注册存在）----
+
+    /** 星红石：浮空岛主体方块。 */
+    public static final DeferredBlock<Block> STAR_CRIMSON_STONE =
+            BLOCKS.registerSimpleBlock("star_crimson_stone",
+                    properties -> properties
+                            .mapColor(MapColor.COLOR_RED)
+                            .strength(1.5F, 6.0F)
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.STONE));
+
+    public static final DeferredItem<BlockItem> STAR_CRIMSON_STONE_ITEM =
+            ITEMS.registerSimpleBlockItem("star_crimson_stone", STAR_CRIMSON_STONE);
+
+    /**
+     * 三昧真火：无碰撞、无物品形态（不注册 BlockItem）。
+     */
+    public static final DeferredBlock<Block> SANMEI_FIRE =
+            BLOCKS.registerBlock("sanmei_fire", SanmeiFireBlock::new,
+                    properties -> properties
+                            .mapColor(MapColor.COLOR_PURPLE)
+                            .noCollision()
+                            .instabreak()
+                            .sound(SoundType.WOOL)
+                            .lightLevel(state -> 12)
+                            .noOcclusion());
+
+    /** 着火的鸟蛋：首杀掉落的装饰方块。 */
+    public static final DeferredBlock<Block> BURNING_EGG =
+            BLOCKS.registerBlock("burning_egg", BurningEggBlock::new,
+                    properties -> properties
+                            .mapColor(MapColor.COLOR_RED)
+                            .strength(0.5F)
+                            .sound(SoundType.STONE));
+
+    public static final DeferredItem<BlockItem> BURNING_EGG_ITEM =
+            ITEMS.registerItem("burning_egg",
+                    props -> new com.starreddebris.crimson.item.BurningEggItem(BURNING_EGG.get(), props),
+                    properties -> properties);
+
+    /** 传送门方块：无碰撞、亮度 11、无物品形态（不注册 BlockItem）。 */
+    public static final DeferredBlock<Block> CRIMSON_PORTAL =
+            BLOCKS.registerBlock("crimson_portal", CrimsonPortalBlock::new,
+                    properties -> properties
+                            .mapColor(MapColor.COLOR_PURPLE)
+                            .noCollision()
+                            .strength(-1.0F)
+                            .lightLevel(state -> 11)
+                            .noOcclusion());
+
+    /** 星红返回传送门方块物品（创造模式可直接拿/放置测试）。 */
+    public static final DeferredItem<BlockItem> CRIMSON_PORTAL_ITEM =
+            ITEMS.registerSimpleBlockItem("crimson_portal", CRIMSON_PORTAL);
+
+    // ---- 物品 ----
+
+    /** 恒星之心：Boss 必掉 ×10，再召唤消耗 10。 */
+    public static final DeferredItem<Item> STAR_HEART =
+            ITEMS.registerSimpleItem("star_heart", properties -> properties.fireResistant());
+
+    /** 火羽：织火鸟掉落，用于合成星红打火石。 */
+    public static final DeferredItem<Item> FIRE_FEATHER = ITEMS.registerSimpleItem("fire_feather");
+
+    /**
+     * 星红打火石：点燃黑曜石框架。
+     *
+     * <p>TODO(C)：{@code FlintAndSteelItem} 在 26.3 是否仍可继承未核对（PLAN §10.2），
+     * 先用普通 {@code Item} 占位；确认后改成 {@code FlintAndSteelItem::new}。</p>
+     */
+    public static final DeferredItem<Item> CRIMSON_FLINT_AND_STEEL =
+            ITEMS.registerItem("crimson_flint_and_steel", com.starreddebris.crimson.item.CrimsonFlintAndSteelItem::new,
+                    properties -> properties.durability(64));
+
+    // ---- 实体 ----
+
+    /** 太阳鸟 Boss（300 HP，属性表见 {@link SunBirdEntity#createAttributes()}）。 */
+    public static final DeferredHolder<EntityType<?>, EntityType<SunBirdEntity>> SUN_BIRD =
+            ENTITY_TYPES.register("sun_bird",
+                    id -> EntityType.Builder.of(SunBirdEntity::new, MobCategory.MONSTER)
+                            .sized(2.5F, 1.2F)
+                            .clientTrackingRange(16)
+                            .build(ResourceKey.create(Registries.ENTITY_TYPE, id)));
+
+    /** 十日之一：渲染复用 {@code ThrownItemRenderer}（默认物品 fire_charge）。 */
+    public static final DeferredHolder<EntityType<?>, EntityType<MiniSunEntity>> MINI_SUN =
+            ENTITY_TYPES.register("mini_sun",
+                    id -> EntityType.Builder.<MiniSunEntity>of(MiniSunEntity::new, MobCategory.MISC)
+                            .sized(com.starreddebris.crimson.CrimsonDimension.SUN_SIZE,
+                                    com.starreddebris.crimson.CrimsonDimension.SUN_SIZE)
+                            .clientTrackingRange(10)
+                            .updateInterval(10)
+                            .build(ResourceKey.create(Registries.ENTITY_TYPE, id)));
+
+    /** 织火鸟：Boss 召唤的飞行小怪。 */
+    public static final DeferredHolder<EntityType<?>, EntityType<WeaverBirdEntity>> WEAVER_BIRD =
+            ENTITY_TYPES.register("weaver_bird",
+                    id -> EntityType.Builder.of(WeaverBirdEntity::new, MobCategory.MONSTER)
+                            .sized(1.4F, 0.7F)
+                            .clientTrackingRange(10)
+                            .build(ResourceKey.create(Registries.ENTITY_TYPE, id)));
+
+    /** 天火陨石：从天空落下，落地开坑 + 铺三昧真火。 */
+    public static final DeferredHolder<EntityType<?>, EntityType<MeteorEntity>> METEOR =
+            ENTITY_TYPES.register("meteor",
+                    id -> EntityType.Builder.<MeteorEntity>of(MeteorEntity::new, MobCategory.MISC)
+                            .sized(0.6F, 0.6F)
+                            .clientTrackingRange(10)
+                            .updateInterval(2)
+                            .build(ResourceKey.create(Registries.ENTITY_TYPE, id)));
+
     private static ItemAttributeModifiers bloodlineAttributes() {
         return ItemAttributeModifiers.builder()
                 .add(Attributes.ATTACK_DAMAGE,
@@ -310,6 +474,13 @@ public class StarRedDebris {
                         output.accept(com.starreddebris.ore.DarkChain.SHADOW_OF_DARKNESS.get());
                         output.accept(com.starreddebris.ore.DarkChain.DARK_GRIP.get());
                         output.accept(com.starreddebris.ore.DarkChain.DARK_BLOODLINE.get());
+                        // ---- 1.5.0 暗红维度 ----
+                        output.accept(STAR_CRIMSON_STONE_ITEM.get());
+                        output.accept(BURNING_EGG_ITEM.get());
+                        output.accept(STAR_HEART.get());
+                        output.accept(FIRE_FEATHER.get());
+                        output.accept(CRIMSON_FLINT_AND_STEEL.get());
+                        output.accept(CRIMSON_PORTAL_ITEM.get());
                     })
                     .build());
 
@@ -332,6 +503,18 @@ public class StarRedDebris {
         ENTITY_TYPES.register(modEventBus);
         MOB_EFFECTS.register(modEventBus);
 
+        // ---- 1.5.0 暗红维度 ----
+        // 生成器注册器先挂上总线（此时无条目，见字段注释里的 TODO）；
+        // 事件/网络/命令都只是空壳，真正的监听由 C 补。
+        CRIMSON_GENERATORS.register(modEventBus);
+        CRIMSON_FEATURES.register(modEventBus);
+        CrimsonEvents.register();
+        CrimsonNetwork.register(modEventBus);
+        // ---- 成就/进度系统（纯增量）：事件监听 + 成就图标物品 ----
+        com.starreddebris.crimson.advancement.CrimsonAdvancements.register();
+        com.starreddebris.crimson.advancement.CrimsonAdvancementIcons.register(modEventBus);
+        NeoForge.EVENT_BUS.addListener(CrimsonCommands::onRegisterCommands);
+
         modEventBus.addListener(StarRedDebris::onEntityAttributes);
         modEventBus.addListener(KeeperSpawnPlacements::onRegisterSpawnPlacements);
 
@@ -340,6 +523,9 @@ public class StarRedDebris {
         if (net.neoforged.fml.loading.FMLEnvironment.getDist().isClient()) {
             modEventBus.addListener(ClientScreens::onRegisterScreens);
             modEventBus.addListener(ClientRenderers::onRegisterRenderers);
+            modEventBus.addListener(ClientRenderers::onRegisterLayerDefinitions);
+            // 客户端状态缓存 / 剧情屏幕（骨架阶段为空实现，见 CrimsonClientEvents）
+            CrimsonClientEvents.bootstrap();
         }
 
         NeoForge.EVENT_BUS.register(this);
@@ -349,6 +535,7 @@ public class StarRedDebris {
         NeoForge.EVENT_BUS.addListener(com.starreddebris.ore.DarkOreRetrogen::onChunkLoad);
         NeoForge.EVENT_BUS.addListener(com.starreddebris.IceBurstCombat::onAttackEntity);
         NeoForge.EVENT_BUS.addListener(StarRedDebris::onServerTick);
+        NeoForge.EVENT_BUS.addListener(ServerTasks::onServerStopping);
         NeoForge.EVENT_BUS.addListener(KeeperTestCommand::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(KeeperAssertCommand::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(com.starreddebris.monster.KeeperFireWeakness::onIncomingDamage);
@@ -363,6 +550,9 @@ public class StarRedDebris {
     /** 护符者的属性注册（mod bus）。 */
     public static void onEntityAttributes(EntityAttributeCreationEvent event) {
         event.put(TALISMAN_KEEPER.get(), TalismanKeeper.createAttributes().build());
+        // ---- 1.5.0 暗红维度 ----
+        event.put(SUN_BIRD.get(), SunBirdEntity.createAttributes().build());
+        event.put(WEAVER_BIRD.get(), WeaverBirdEntity.createAttributes().build());
     }
 
     /** 冰球 / 延迟任务的服务端 tick 驱动；顺便每 5 秒兜底检查一次城里的护符者。 */

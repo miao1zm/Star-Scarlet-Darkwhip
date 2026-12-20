@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "starreddebris:adv_dark_mighty"
+    },
+    "title": {
+      "translate": "advancements.starreddebris.crimson.dark_mighty.title"
+    },
+    "description": {
+      "translate": "advancements.starreddebris.crimson.dark_mighty.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "code": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "code"
+    ]
+  ],
+  "sends_telemetry_event": false,
+  "parent": "starreddebris:crimson/dark_bloodline"
+}

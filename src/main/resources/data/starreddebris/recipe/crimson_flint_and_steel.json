@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "starreddebris:fire_feather",
+    "minecraft:flint",
+    "minecraft:iron_ingot"
+  ],
+  "result": {
+    "id": "starreddebris:crimson_flint_and_steel",
+    "count": 1
+  }
+}

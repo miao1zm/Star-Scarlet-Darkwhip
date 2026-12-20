@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "axis=x": { "model": "starreddebris:block/crimson_portal_ns" },
+    "axis=y": { "model": "starreddebris:block/crimson_portal_flat" },
+    "axis=z": { "model": "starreddebris:block/crimson_portal_ew" }
+  }
+}

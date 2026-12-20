@@ -164,7 +164,7 @@ public class CastingTableBlockEntity extends BlockEntity implements MenuProvider
             if (Forging.hasMaterial(forged, stack)) {
                 continue;
             }
-            materials.add(stack);
+            materials.add(stack.copy());
             consumedMaterialSlots.add(slot);
         }
         if (!consumedMaterialSlots.isEmpty() && level != null) {
@@ -188,6 +188,11 @@ public class CastingTableBlockEntity extends BlockEntity implements MenuProvider
         }
         items.set(SLOT_EQUIPMENT, ItemStack.EMPTY);
         items.set(SLOT_OUTPUT, forged);
+        // 成就：星红/黑暗血脉锻造升级（就近玩家发放）
+        if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            com.starreddebris.crimson.advancement.CrimsonAdvancements.onForgingFinished(
+                    serverLevel, worldPosition, forged, materials);
+        }
         setChanged();
     }
 

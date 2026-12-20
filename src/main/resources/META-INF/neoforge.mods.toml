@@ -12,7 +12,15 @@ license = "${mod_license}"
     iconFile = "assets/starreddebris/icon.png"
     description = '''
 A hardcore RPG mod adding the Star-Scarlet weapons, a custom Forge Table with 7 slots, multi-stage anvil upgrading, and the Frost Guardians. / 这是一个添加了星红黑暗鞭、专属7槽位铸造台、铁砧多段进阶以及冰雪护符者的硬核RPG模组。
+1.5.0 additions / 1.5.0 新增：暗红维度 Crimson Dimension（末地式浮空岛、星红之城）、太阳鸟 Sun Bird Boss、十日环绕、三昧真火、剧情屏幕与击杀后彩蛋。
 '''
+
+# ---- Mixin（1.5.0 新增：暗红维度天空 / 火持久）----
+# UNVERIFIED(26.3)：[[mixins]] 在 NeoForge 26.3 的元数据键名需按启动日志确认（PLAN §10.2）。
+# 配置文件 starreddebris.mixins.json 与本声明必须一致；B 阶段 Mixin 类里还没有任何注入点，
+# 因此即便声明无效也只会是缺省行为，不会导致启动失败。
+[[mixins]]
+    config = "starreddebris.mixins.json"
 
 # 26.3 用 >= 下界而不是精确版本：26.3.x 补丁版与后续版本都能加载
 [[dependencies.${mod_id}]]

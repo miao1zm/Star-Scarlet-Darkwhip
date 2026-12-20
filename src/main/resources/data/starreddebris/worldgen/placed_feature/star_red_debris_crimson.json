@@ -1,0 +1,23 @@
+{
+  "feature": "starreddebris:star_red_debris_crimson",
+  "placement": [
+    {
+      "type": "minecraft:count",
+      "count": 2
+    },
+    {
+      "type": "minecraft:in_square"
+    },
+    {
+      "type": "minecraft:height_range",
+      "height": {
+        "type": "minecraft:trapezoid",
+        "min_inclusive": { "absolute": 55 },
+        "max_inclusive": { "absolute": 140 }
+      }
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

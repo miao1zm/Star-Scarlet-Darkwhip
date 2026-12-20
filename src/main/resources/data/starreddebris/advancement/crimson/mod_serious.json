@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "starreddebris:adv_mod_serious"
+    },
+    "title": {
+      "translate": "advancements.starreddebris.crimson.mod_serious.title"
+    },
+    "description": {
+      "translate": "advancements.starreddebris.crimson.mod_serious.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": true
+  },
+  "criteria": {
+    "code": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "code"
+    ]
+  ],
+  "sends_telemetry_event": false,
+  "parent": "starreddebris:crimson/trio_travel"
+}

@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "com.starreddebris.crimson.mixin",
+  "client": [
+    "CrimsonSkyMixin"
+  ],
+  "mixins": [
+    "CrimsonFireMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

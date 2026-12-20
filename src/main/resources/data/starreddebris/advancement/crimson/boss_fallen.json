@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "starreddebris:adv_sun_bird"
+    },
+    "title": {
+      "translate": "advancements.starreddebris.crimson.boss_fallen.title"
+    },
+    "description": {
+      "translate": "advancements.starreddebris.crimson.boss_fallen.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "code": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "code"
+    ]
+  ],
+  "sends_telemetry_event": false,
+  "parent": "starreddebris:crimson/portal_star_trail"
+}

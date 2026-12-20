@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:ore",
+  "discard_chance_on_air_exposure": 0.5,
+  "size": 3,
+  "targets": [
+    {
+      "state": "starreddebris:star_red_debris",
+      "target": {
+        "predicate_type": "minecraft:block_match",
+        "block": "starreddebris:star_crimson_stone"
+      }
+    }
+  ]
+}

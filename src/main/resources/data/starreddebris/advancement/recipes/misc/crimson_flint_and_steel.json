@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_fire_feather": {
+      "conditions": {
+        "items": [
+          {
+            "items": "starreddebris:fire_feather"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipes": "starreddebris:crimson_flint_and_steel"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_fire_feather"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "starreddebris:crimson_flint_and_steel"
+    ]
+  }
+}
